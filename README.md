@@ -9,6 +9,7 @@ OlympusMute can hide chat from learned players belonging to configured guilds an
 - 🔇 Chat filtering for learned guild members
 - 🎯 Multiple saved guild-name filters
 - 🛡️ Optional automatic guild and group invite handling
+- 💨 Optional local fart sound and `/fart` emote when mousing over a matching guild member (60-second cooldown)
 - 🔍 Manual `/who` scanning
 - 🧹 Learned player data is cleared on login
 - 💾 Guild filters and settings persist between sessions
@@ -45,6 +46,11 @@ Manage filters in-game:
 ```
 
 Guild filters are saved between sessions.
+
+The mouseover fart option is off by default. When enabled in the addon options,
+it plays the included local sound and performs the built-in `/fart` emote on
+matching guild members, at most once every 60 seconds. The emote is visible to
+nearby players.
 
 ## 🔍 Scanning
 
@@ -100,6 +106,7 @@ Persistent settings include:
 - Enabled/disabled state
 - Guild-name filters
 - Invite settings
+- Mouseover fart setting
 - Debug settings
 
 Learned player data is intentionally cleared on login.
