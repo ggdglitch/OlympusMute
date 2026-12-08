@@ -1,4 +1,4 @@
-## Interface: 11507
+## Interface: 16001
 ## Title: OlympusMute
 ## Notes: Filters selected guilds; optional mouseover /fart emote with a 60-second cooldown.
 ## Author: Sol
