@@ -1,5 +1,6 @@
 -- OlympusMute: hides chat from players whose guild name contains any saved keyword.
--- Purely client-side. Nothing is added to the ignore list; senders aren't notified.
+-- Chat filtering and the optional fart sound are local; the /fart emote is visible to nearby players.
+-- Nothing is added to the ignore list.
 --
 -- Chat events don't carry the sender's guild, so the addon learns guilds by
 -- watching players it can see (target, mouseover, nameplates, group) and from
@@ -7,6 +8,7 @@
 
 local DEFAULT_KEYWORDS = { "olympus" }   -- case-insensitive parts of guild names
 local MIN_KEYWORD_LEN = 3                 -- avoids accidental 1-2 letter matches
+local FART_COOLDOWN = 60
 local PREFIX = "|cff66ccffOlympusMute:|r "
 
 local db
@@ -17,6 +19,8 @@ local OnChatLine                    -- set below; runs on every line added to ch
 local scanStep = 0
 local scanQueries
 local WhoScan
+local FartOnMouseover
+local lastFartAt
 
 local CHAT_EVENTS = {
     "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
@@ -146,6 +150,7 @@ local function ScanUnit(unit)
     if IsOlympus(guild) then
         NoteLevel(UnitLevel(unit))
         Block(guid, name, guild)
+        if unit == "mouseover" then FartOnMouseover(name) end
     elseif guild then
         Unblock(guid, name)      -- they're now in a different guild
     elseif unit == "target" then
@@ -211,6 +216,16 @@ end
 -- Show errors instead of failing silently, so problems can be reported.
 local function ReportError(err)
     Print("|cffff4444error:|r " .. tostring(err))
+end
+
+FartOnMouseover = function(name)
+    if not db.fartOnMouseover or (lastFartAt and GetTime() - lastFartAt < FART_COOLDOWN) then return end
+    lastFartAt = GetTime()
+
+    xpcall(function()
+        PlaySoundFile("Interface\\AddOns\\OlympusMute\\fart.ogg", "SFX")
+    end, ReportError)
+    xpcall(function() DoEmote("FART", name) end, ReportError)
 end
 
 -- Auto-decline guild invites from Olympus guilds, and mute the inviter.
@@ -359,6 +374,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
         db.guids = db.guids or {}
         db.names = db.names or {}
         db.manual = db.manual or {}
+        if db.fartOnMouseover == nil then db.fartOnMouseover = false end
 
         -- v1.2 uses "keywords" instead of the older "guildMatches" name.
         -- Merge both tables during upgrade so existing custom filters are kept.
@@ -471,6 +487,13 @@ local function SetDeclineGroup(on)
     db.declineGroup = on and true or false
     if not db.declineGroup then pendingInvite = nil end
     Print("auto-decline group invites from muted players " .. OnOff(db.declineGroup))
+    if panel and panel:IsShown() then panel:Refresh() end
+end
+
+local function SetFartOnMouseover(on)
+    db.fartOnMouseover = on and true or false
+    Print("fart on matching guild members on mouseover " .. OnOff(db.fartOnMouseover)
+        .. " (60-second cooldown)")
     if panel and panel:IsShown() then panel:Refresh() end
 end
 
@@ -664,7 +687,8 @@ CreatePanel = function()
     desc:SetText("Hides chat from players whose guild name contains any keyword on your guild list "
         .. "(Olympus by default). Only affects your screen and doesn't use your ignore list. Players are learned "
         .. "when you target, mouse over, group with, or see their nameplate, from /who results, "
-        .. "or when you shift-click their name in chat.")
+        .. "or when you shift-click their name in chat. The optional mouseover fart plays a local sound "
+        .. "and uses the built-in emote visible to nearby players, with a 60-second cooldown.")
 
     local enable = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
     enable:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", -2, -12)
@@ -687,6 +711,9 @@ CreatePanel = function()
 
     local declineGuild = MakeCheck("Auto-decline guild invites from muted guilds", enable, SetDeclineGuild)
     local declineGroup = MakeCheck("Auto-decline group invites from muted players", declineGuild, SetDeclineGroup)
+    local fartOnMouseover = MakeCheck(
+        "Play fart sound and emote on matching guild members (60-second cooldown)",
+        declineGroup, SetFartOnMouseover)
 
     local function MakeButton(text, width, onClick, anchor, x, y)
         local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -699,7 +726,7 @@ CreatePanel = function()
 
     -- Guild keyword list.
     local kwLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    kwLabel:SetPoint("TOPLEFT", declineGroup, "BOTTOMLEFT", 2, -10)
+    kwLabel:SetPoint("TOPLEFT", fartOnMouseover, "BOTTOMLEFT", 2, -10)
     kwLabel:SetText("Muted guild names (matches any part of the name):")
 
     local kwBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
@@ -793,6 +820,7 @@ CreatePanel = function()
         self:UpdateScanButton()
         declineGuild:SetChecked(db.declineGuild)
         declineGroup:SetChecked(db.declineGroup)
+        fartOnMouseover:SetChecked(db.fartOnMouseover)
 
         local names = {}
         for name, guild in pairs(db.names) do

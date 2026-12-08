@@ -1,6 +1,6 @@
-## Interface: 11507
+## Interface: 16001
 ## Title: OlympusMute
-## Notes: Filters chat from players in selected guilds with persistent guild keywords and manual /who scanning.
+## Notes: Filters selected guilds; optional mouseover /fart emote with a 60-second cooldown.
 ## Author: Sol
 ## Version: 1.2.0
 ## SavedVariables: OlympusMuteDB
